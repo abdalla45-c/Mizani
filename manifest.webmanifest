@@ -1,0 +1,13 @@
+{
+  "name": "ميزاني — إدارة المصروفات والدخل",
+  "short_name": "ميزاني",
+  "description": "تطبيق عربي لإدارة المصروفات والدخل الشخصي ومصروفات المحل بدون إنترنت",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0f766e",
+  "orientation": "portrait-primary"
+}
