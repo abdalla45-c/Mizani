@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>ميزاني — إدارة المصروفات والدخل</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --personal: #0f766e;
+      --personal-soft: #ccfbf1;
+      --business: #1d4ed8;
+      --business-soft: #dbeafe;
+      --danger: #b91c1c;
+      --ok: #15803d;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .top-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 1.2rem; }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ecfeff;
+      color: #0e7490;
+      border: 1px solid #a5f3fc;
+    }
+    .badge.offline {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+    .tabs { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab.active[data-tab="personal"] { background: var(--personal); color: #fff; border-color: var(--personal); }
+    .tab.active[data-tab="business"] { background: var(--business); color: #fff; border-color: var(--business); }
+    .tab.active[data-tab="overview"] { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    main { padding: 18px; }
+    .grid { display: grid; gap: 14px; }
+    .kpis { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .two-col { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 1rem; }
+    .kpi-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .ok { color: var(--ok); }
+    .danger { color: var(--danger); }
+
+    form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+    input, select, button {
+      font: inherit;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+    }
+    button.primary { border: none; color: #fff; font-weight: 700; cursor: pointer; }
+    button.personal-btn { background: var(--personal); }
+    button.business-btn { background: var(--business); }
+    button.ghost { background: transparent; cursor: pointer; }
+    button.danger-btn { background: #fee2e2; color: var(--danger); border-color: #fecaca; cursor: pointer; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    .table-wrap { overflow-x: auto; }
+
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; }
+    .pill-p { background: var(--personal-soft); color: var(--personal); }
+    .pill-b { background: var(--business-soft); color: var(--business); }
+
+    .chart-box { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .legend { display: flex; flex-direction: column; gap: 6px; font-size: 0.86rem; }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; }
+    .bar-track { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; transition: width .25s ease; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="top-row">
+        <div class="brand">
+          <h1>ميزاني</h1>
+          <span class="badge" id="netStatus">الحفظ محلي — IndexedDB</span>
+        </div>
+        <div class="toolbar" style="margin:0">
+          <button class="ghost" id="btnExportCsvCurrent">تصدير CSV (الحالي)</button>
+          <button class="ghost" id="btnExportCsvAll">تصدير CSV (شامل)</button>
+          <button class="ghost" id="btnExportJson">نسخة JSON</button>
+          <label class="ghost" style="padding:7px 11px;border:1px solid var(--border);border-radius:10px;cursor:pointer;flex-direction:row;align-items:center;color:var(--text)">
+            استيراد JSON
+            <input type="file" id="fileImportJson" accept="application/json" hidden />
+          </label>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="personal">حساب شخصي</button>
+        <button class="tab" data-tab="business">حساب المحل/العمل</button>
+        <button class="tab" data-tab="overview">نظرة عامة شاملة</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="grid kpis" id="kpiSection"></section>
+
+    <section class="card" id="entryCard" style="margin-top:14px">
+      <h2 id="entryTitle">إضافة عملية جديدة</h2>
+      <form id="txForm">
+        <label>الحساب
+          <select id="txAccount">
+            <option value="personal">حساب شخصي</option>
+            <option value="business">حساب المحل/العمل</option>
+          </select>
+        </label>
+        <label>النوع
+          <select id="txType">
+            <option value="expense">مصروف</option>
+            <option value="income">دخل / إيراد</option>
+          </select>
+        </label>
+        <label>المبلغ
+          <input type="number" id="txAmount" step="0.01" min="0.01" required placeholder="0.00" />
+        </label>
+        <label>التصنيف
+          <select id="txCategory"></select>
+        </label>
+        <label>التاريخ
+          <input type="date" id="txDate" required />
+        </label>
+        <label>ملاحظة
+          <input type="text" id="txNote" placeholder="اختياري" />
+        </label>
+        <button type="submit" class="primary personal-btn" id="btnSaveTx">حفظ العملية</button>
+      </form>
+    </section>
+
+    <section class="grid two-col" style="margin-top:14px">
+      <div class="card">
+        <h3>توزيع المصروفات حسب التصنيف (SVG)</h3>
+        <div class="chart-box">
+          <svg id="donutSvg" width="170" height="170" viewBox="0 0 170 170" aria-label="رسم دائري"></svg>
+          <div class="legend" id="donutLegend"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>مقارنة الدخل بالمصروفات والميزانية</h3>
+        <div id="barsBox"></div>
+        <div class="toolbar" style="margin-top:14px" id="budgetRow">
+          <label style="flex-direction:row;align-items:center;gap:8px">
+            ميزانية الشهر (للحساب النشط):
+            <input type="number" id="budgetInput" step="1" min="0" style="width:140px" />
+          </label>
+          <button class="ghost" id="btnSaveBudget">حفظ الميزانية</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <div class="toolbar">
+        <h2 style="margin:0;margin-left:auto">سجل العمليات</h2>
+        <select id="filterType">
+          <option value="all">كل الأنواع</option>
+          <option value="expense">مصروف فقط</option>
+          <option value="income">دخل فقط</option>
+        </select>
+        <select id="filterCategory"><option value="all">كل التصنيفات</option></select>
+        <input type="month" id="filterMonth" />
+        <input type="search" id="filterSearch" placeholder="بحث في الملاحظات..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>الحساب</th>
+              <th>النوع</th>
+              <th>التصنيف</th>
+              <th>الملاحظة</th>
+              <th>المبلغ</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:14px" id="catsCard">
+      <h3>إدارة تصنيفات الحساب النشط</h3>
+      <div class="toolbar">
+        <input type="text" id="newCatName" placeholder="اسم تصنيف جديد..." />
+        <button class="ghost" id="btnAddCat">إضافة تصنيف</button>
+      </div>
+      <div id="catList" class="toolbar"></div>
+    </section>
+  </main>
+
+  <script>
+    const DB_NAME = 'mizani_offline_db';
+    const DB_VERSION = 1;
+    const STORES = {
+      personal_tx: 'keyPath',
+      business_tx: 'keyPath',
+      personal_cats: 'keyPath',
+      business_cats: 'keyPath',
+      meta: 'keyPath'
+    };
+    const DEFAULT_CATS = {
+      personal: ['أكل ومشروبات', 'مواصلات', 'فواتير ومنزل', 'التزامات عائلية', 'صحة', 'أخرى'],
+      business: ['شراء بضاعة', 'إيجار', 'كهرباء وطاقة', 'نقل وشحن', 'عمالة ورواتب', 'صيانة', 'أخرى']
+    };
+    const PALETTE = ['#0f766e', '#1d4ed8', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#4d7c0f', '#475569'];
+
+    let db;
+    let activeTab = 'personal';
+    let state = {
+      personal: { tx: [], cats: [], budget: 0 },
+      business: { tx: [], cats: [], budget: 0 }
+    };
+
+    function updateNetBadge() {
+      const badge = document.getElementById('netStatus');
+      if (navigator.onLine) {
+        badge.textContent = 'متصل — الحفظ محلي';
+        badge.classList.remove('offline');
+      } else {
+        badge.textContent = 'وضع بدون نت — الحفظ محلي';
+        badge.classList.add('offline');
+      }
+    }
+
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          Object.keys(STORES).forEach((name) => {
+            if (!d.objectStoreNames.contains(name)) {
+              d.createObjectStore(name, { keyPath: 'id' });
+            }
+          });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function readAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function putItem(storeName, item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function deleteItem(storeName, id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadAllState() {
+      for (const acc of ['personal', 'business']) {
+        const tx = await readAll(`${acc}_tx`);
+        let cats = (await readAll(`${acc}_cats`)).map(c => c.name);
+        if (!cats.length) {
+          cats = [...DEFAULT_CATS[acc]];
+          for (const name of cats) {
+            await putItem(`${acc}_cats`, { id: name, name });
+          }
+        }
+        const meta = await readAll('meta');
+        const budgetObj = meta.find(m => m.id === `budget_${acc}`);
+        state[acc] = {
+          tx: tx.sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+          cats,
+          budget: budgetObj ? Number(budgetObj.value) || 0 : 0
+        };
+      }
+    }
+
+    function fmt(n) {
+      return Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 });
+    }
+
+    function getScopedTransactions() {
+      if (activeTab === 'overview') {
+        return [
+          ...state.personal.tx.map(t => ({ ...t, account: 'personal' })),
+          ...state.business.tx.map(t => ({ ...t, account: 'business' }))
+        ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      }
+      return state[activeTab].tx.map(t => ({ ...t, account: activeTab }));
+    }
+
+    function renderKPIs() {
+      const box = document.getElementById('kpiSection');
+      const calc = (arr) => {
+        const inc = arr.filter(x => x.type === 'income').reduce((s, x) => s + x.amount, 0);
+        const exp = arr.filter(x => x.type === 'expense').reduce((s, x) => s + x.amount, 0);
+        return { inc, exp, net: inc - exp };
+      };
+      if (activeTab === 'overview') {
+        const p = calc(state.personal.tx);
+        const b = calc(state.business.tx);
+        box.innerHTML = `
+          <div class="card"><div class="muted">الحساب الشخصي — صافي</div><div class="kpi-val ${p.net>=0?'ok':'danger'}">${fmt(p.net)}</div><div class="muted">دخل ${fmt(p.inc)} | مصروف ${fmt(p.exp)}</div></div>
+          <div class="card"><div class="muted">حساب المحل/العمل — صافي</div><div class="kpi-val ${b.net>=0?'ok':'danger'}">${fmt(b.net)}</div><div class="muted">إيراد ${fmt(b.inc)} | مصروف ${fmt(b.exp)}</div></div>
+          <div class="card"><div class="muted">مجموع المصروفات (بدون خلط أرصدة)</div><div class="kpi-val">${fmt(p.exp + b.exp)}</div><div class="muted">شخصي + محل للمقارنة فقط</div></div>
+        `;
+      } else {
+        const s = calc(state[activeTab].tx);
+        const budget = state[activeTab].budget;
+        const pct = budget > 0 ? Math.min(999, Math.round((s.exp / budget) * 100)) : 0;
+        box.innerHTML = `
+          <div class="card"><div class="muted">إجمالي الدخل</div><div class="kpi-val ok">${fmt(s.inc)}</div></div>
+          <div class="card"><div class="muted">إجمالي المصروفات</div><div class="kpi-val danger">${fmt(s.exp)}</div></div>
+          <div class="card"><div class="muted">الرصيد الصافي</div><div class="kpi-val">${fmt(s.net)}</div></div>
+          <div class="card"><div class="muted">استهلاك الميزانية</div><div class="kpi-val">${budget ? pct + '%' : 'غير محددة'}</div></div>
+        `;
+      }
+    }
+
+    function renderFormAndCategories() {
+      const acc = activeTab === 'overview' ? document.getElementById('txAccount').value : activeTab;
+      const accSelect = document.getElementById('txAccount');
+      accSelect.value = acc;
+      const btn = document.getElementById('btnSaveTx');
+      btn.className = `primary ${acc === 'personal' ? 'personal-btn' : 'business-btn'}`;
+
+      const cats = state[acc].cats;
+      const catSel = document.getElementById('txCategory');
+      catSel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      const filterCat = document.getElementById('filterCategory');
+      const scopeCats = activeTab === 'overview'
+        ? [...new Set([...state.personal.cats, ...state.business.cats])]
+        : state[activeTab].cats;
+      filterCat.innerHTML = '<option value="all">كل التصنيفات</option>' + scopeCats.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      const catsCard = document.getElementById('catsCard');
+      if (activeTab === 'overview') {
+        catsCard.classList.add('hidden');
+        document.getElementById('budgetRow').classList.add('hidden');
+      } else {
+        catsCard.classList.remove('hidden');
+        document.getElementById('budgetRow').classList.remove('hidden');
+        document.getElementById('budgetInput').value = state[activeTab].budget || '';
+        document.getElementById('catList').innerHTML = state[activeTab].cats.map(c => `
+          <span class="pill ${activeTab === 'personal' ? 'pill-p' : 'pill-b'}">
+            ${c} <button type="button" style="border:none;background:none;cursor:pointer;color:inherit" onclick="removeCategory('${c.replace(/'/g, "\\'")}')">×</button>
+          </span>
+        `).join('');
+      }
+    }
+
+    function renderCharts(rows) {
+      const svg = document.getElementById('donutSvg');
+      const legend = document.getElementById('donutLegend');
+      const expenses = rows.filter(r => r.type === 'expense');
+      const totals = {};
+      expenses.forEach(r => { totals[r.category] = (totals[r.category] || 0) + r.amount; });
+      const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+      const sum = entries.reduce((s, [, v]) => s + v, 0);
+
+      const cx = 85, cy = 85, r = 56, circ = 2 * Math.PI * r;
+      let offset = 0;
+      if (!sum) {
+        svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="22"/>`;
+        legend.innerHTML = '<span class="muted">لا توجد مصروفات بعد</span>';
+      } else {
+        svg.innerHTML = entries.map(([cat, val], i) => {
+          const len = (val / sum) * circ;
+          const color = PALETTE[i % PALETTE.length];
+          const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="22" stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"/>`;
+          offset += len;
+          return el;
+        }).join('');
+        legend.innerHTML = entries.map(([cat, val], i) => `
+          <div class="legend-item">
+            <span class="dot" style="background:${PALETTE[i % PALETTE.length]}"></span>
+            <span>${cat}: <strong>${fmt(val)}</strong> (${Math.round((val / sum) * 100)}%)</span>
+          </div>
+        `).join('');
+      }
+
+      const inc = rows.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+      const maxVal = Math.max(inc, sum, 1);
+      document.getElementById('barsBox').innerHTML = `
+        <div class="muted">الدخل: ${fmt(inc)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(inc/maxVal)*100}%;background:#15803d"></div></div>
+        <div class="muted" style="margin-top:10px">المصروفات: ${fmt(sum)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(sum/maxVal)*100}%;background:#b91c1c"></div></div>
+      `;
+    }
+
+    function getFilteredRows() {
+      const type = document.getElementById('filterType').value;
+      const cat = document.getElementById('filterCategory').value;
+      const month = document.getElementById('filterMonth').value;
+      const q = document.getElementById('filterSearch').value.trim().toLowerCase();
+      return getScopedTransactions().filter(r => {
+        if (type !== 'all' && r.type !== type) return false;
+        if (cat !== 'all' && r.category !== cat) return false;
+        if (month && !(r.date || '').startsWith(month)) return false;
+        if (q && !(r.note || '').toLowerCase().includes(q) && !(r.category || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderTable(rows) {
+      const body = document.getElementById('txBody');
+      if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center">لا توجد عمليات مطابقة</td></tr>';
+        return;
+      }
+      body.innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.date || ''}</td>
+          <td><span class="pill ${r.account === 'personal' ? 'pill-p' : 'pill-b'}">${r.account === 'personal' ? 'شخصي' : 'محل/عمل'}</span></td>
+          <td class="${r.type === 'income' ? 'ok' : 'danger'}">${r.type === 'income' ? 'دخل' : 'مصروف'}</td>
+          <td>${r.category}</td>
+          <td>${r.note || '-'}</td>
+          <td><strong>${fmt(r.amount)}</strong></td>
+          <td><button class="danger-btn" onclick="removeTx('${r.account}','${r.id}')">حذف</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function render() {
+      renderKPIs();
+      renderFormAndCategories();
+      const rows = getFilteredRows();
+      renderCharts(rows);
+      renderTable(rows);
+    }
+
+    window.removeTx = async (account, id) => {
+      await deleteItem(`${account}_tx`, id);
+      state[account].tx = state[account].tx.filter(x => x.id !== id);
+      render();
+    };
+
+    window.removeCategory = async (name) => {
+      if (activeTab === 'overview') return;
+      await deleteItem(`${activeTab}_cats`, name);
+      state[activeTab].cats = state[activeTab].cats.filter(c => c !== name);
+      render();
+    };
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCsv(scope) {
+      const rows = scope === 'all'
+        ? [...state.personal.tx.map(t => ({ ...t, account: 'شخصي' })), ...state.business.tx.map(t => ({ ...t, account: 'محل/عمل' }))]
+        : state[scope].tx.map(t => ({ ...t, account: scope === 'personal' ? 'شخصي' : 'محل/عمل' }));
+      const header = ['التاريخ', 'الحساب', 'النوع', 'التصنيف', 'المبلغ', 'ملاحظة'];
+      const lines = [header, ...rows.map(r => [r.date, r.account, r.type === 'income' ? 'دخل' : 'مصروف', r.category, r.amount, r.note || ''])];
+      const csv = '\uFEFF' + lines.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadFile(`mizani-${scope}-${new Date().toISOString().slice(0,10)}.csv`, csv, 'text/csv;charset=utf-8;');
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeTab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    document.getElementById('txAccount').addEventListener('change', renderFormAndCategories);
+
+    document.getElementById('txForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const account = document.getElementById('txAccount').value;
+      const item = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+        type: document.getElementById('txType').value,
+        amount: Number(document.getElementById('txAmount').value),
+        category: document.getElementById('txCategory').value,
+        date: document.getElementById('txDate').value,
+        note: document.getElementById('txNote').value.trim()
+      };
+      await putItem(`${account}_tx`, item);
+      state[account].tx.unshift(item);
+      state[account].tx.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txNote').value = '';
+      render();
+    });
+
+    document.getElementById('btnAddCat').addEventListener('click', async () => {
+      if (activeTab === 'overview') return;
+      const input = document.getElementById('newCatName');
+      const name = input.value.trim();
+      if (!name || state[activeTab].cats.includes(name)) return;
+      await putItem(`${activeTab}_cats`, { id: name, name });
+      state[activeTab].cats.push(name);
+      input.value = '';
+      render();
+    });
+
+    document.getElementById('btnSaveBudget').addEventListener('click', async () => {
+      if (activeTab === 'overview') return;
+      const val = Number(document.getElementById('budgetInput').value) || 0;
+      await putItem('meta', { id: `budget_${activeTab}`, value: val });
+      state[activeTab].budget = val;
+      renderKPIs();
+    });
+
+    ['filterType', 'filterCategory', 'filterMonth', 'filterSearch'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        const rows = getFilteredRows();
+        renderCharts(rows);
+        renderTable(rows);
+      });
+    });
+
+    document.getElementById('btnExportCsvCurrent').addEventListener('click', () => exportCsv(activeTab === 'overview' ? 'all' : activeTab));
+    document.getElementById('btnExportCsvAll').addEventListener('click', () => exportCsv('all'));
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const payload = { exportedAt: new Date().toISOString(), state };
+      downloadFile(`mizani-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+    });
+
+    document.getElementById('fileImportJson').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const data = JSON.parse(await file.text());
+      if (!data.state) return;
+      for (const acc of ['personal', 'business']) {
+        const s = data.state[acc];
+        if (!s) continue;
+        for (const t of (s.tx || [])) await putItem(`${acc}_tx`, t);
+        for (const c of (s.cats || [])) await putItem(`${acc}_cats`, { id: c, name: c });
+        if (typeof s.budget === 'number') await putItem('meta', { id: `budget_${acc}`, value: s.budget });
+      }
+      await loadAllState();
+      render();
+      e.target.value = '';
+    });
+
+    window.addEventListener('online', updateNetBadge);
+    window.addEventListener('offline', updateNetBadge);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    (async () => {
+      updateNetBadge();
+      document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
+      db = await openDb();
+      await loadAllState();
+      render();
+    })();
+  </script>
+</body>
+</html>
